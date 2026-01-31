@@ -36,9 +36,6 @@ jobs:
           --exclude='test.js' \
           --exclude='README.md' \
           ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/wgsl-struct-offsets/
-        
-        # Reload nginx to ensure changes take effect
-        ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} 'sudo systemctl reload nginx'
       env:
         VPS_USER: ${{ secrets.VPS_USER }}
         VPS_HOST: ${{ secrets.VPS_HOST }}
