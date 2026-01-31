@@ -114,3 +114,53 @@ try {
 } catch (e) {
     console.log("✓ Correctly threw error:", e.message);
 }
+
+// Test case 5: Invalid bare matrix type (should throw error)
+const test5 = `
+struct MyStruct {
+    a: mat3x3,
+    b: f32,
+}
+`;
+
+console.log("\n\nTest 5: Invalid bare matrix type (should throw error)");
+try {
+    const reflect5 = new WgslReflect(test5);
+    console.log("Structs found:", reflect5.structs.length);
+    reflect5.structs.forEach(s => {
+        console.log(`\nStruct ${s.name}:`);
+        console.log(`  align: ${s.align}, size: ${s.size}`);
+        console.log("  Members:");
+        s.members.forEach(m => {
+            console.log(`    ${m.name}: offset=${m.offset}, align=${m.align}, size=${m.size}, type=${m.type?.name}`);
+        });
+    });
+    console.log("ERROR: Should have thrown an error for bare matrix type 'mat3x3'");
+} catch (e) {
+    console.log("✓ Correctly threw error:", e.message);
+}
+
+// Test case 6: Valid matrix forms (should work)
+const test6 = `
+struct MyStruct {
+    a: mat3x3<f32>,
+    b: mat3x3f,
+    c: mat2x2h,
+}
+`;
+
+console.log("\n\nTest 6: Valid matrix forms (should work)");
+try {
+    const reflect6 = new WgslReflect(test6);
+    console.log("Structs found:", reflect6.structs.length);
+    reflect6.structs.forEach(s => {
+        console.log(`\nStruct ${s.name}:`);
+        console.log(`  align: ${s.align}, size: ${s.size}`);
+        console.log("  Members:");
+        s.members.forEach(m => {
+            console.log(`    ${m.name}: offset=${m.offset}, align=${m.align}, size=${m.size}, type=${m.type?.name}`);
+        });
+    });
+} catch (e) {
+    console.error("Error:", e.message);
+}
