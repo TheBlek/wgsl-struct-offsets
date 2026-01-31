@@ -751,7 +751,12 @@
                 });
                 
             } catch (error) {
-                errorDisplay.innerHTML = `<div class="error">${error.message}</div>`;
+                // Escape HTML special characters in error message
+                const escapedError = error.message
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                errorDisplay.innerHTML = `<div class="error">${escapedError}</div>`;
                 // Keep previous results visible while typing
             }
             

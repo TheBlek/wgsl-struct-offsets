@@ -3922,10 +3922,12 @@ class WgslReflect {
         {
             const info = WgslReflect._typeInfo[type.name];
             if (info !== undefined) {
-                // Matrix types must have a format (e.g., mat3x3<f32>) or shorthand suffix (e.g., mat3x3f)
-                // Bare matrix types like mat3x3 are not valid in WGSL
-                if (type.name.startsWith('mat') && !type["format"]) {
-                    throw new Error(`Invalid matrix type: ${type.name}. Use template form (e.g., ${type.name}<f32>) or shorthand (e.g., ${type.name}f)`);
+                // Matrix and vector types must have a format (e.g., mat3x3<f32>, vec3<f32>) 
+                // or shorthand suffix (e.g., mat3x3f, vec3f)
+                // Bare types like mat3x3 or vec3 are not valid in WGSL
+                if ((type.name.startsWith('mat') || type.name.startsWith('vec')) && !type["format"]) {
+                    const typeKind = type.name.startsWith('mat') ? 'matrix' : 'vector';
+                    throw new Error(`Invalid ${typeKind} type: ${type.name}. Use template form (e.g., ${type.name}<f32>) or shorthand (e.g., ${type.name}f)`);
                 }
                 const divisor = ((_a = type["format"]) === null || _a === void 0 ? void 0 : _a.name) === "f16" ? 2 : 1;
                 return new _TypeSize(Math.max(explicitAlign, info.align / divisor), Math.max(explicitSize, info.size / divisor));
@@ -3942,6 +3944,10 @@ class WgslReflect {
         }
         if (type instanceof ArrayInfo) {
             let arrayType = type;
+            // Array types must have a format (element type)
+            if (!arrayType.format) {
+                throw new Error(`Invalid array type: array must have element type (e.g., array<f32, 4>)`);
+            }
             let align = 8;
             let size = 8;
             // Type                 AlignOf(T)          Sizeof(T)
