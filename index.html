@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WGSL Struct Offset Calculator</title>
+    <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism.min.css" rel="stylesheet" />
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        :root {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #252525;
+            --bg-tertiary: #333;
+            --text-primary: #e0e0e0;
+            --text-secondary: #b0b0b0;
+            --text-muted: #808080;
+            --border-color: #404040;
+            --accent-color: #666;
+            --error-bg: #3d1f1f;
+            --error-text: #ff6b6b;
+            --success-bg: #1f3d1f;
+        }
+        
+        [data-theme="light"] {
+            --bg-primary: #f5f5f5;
+            --bg-secondary: #fff;
+            --bg-tertiary: #fafafa;
+            --text-primary: #333;
+            --text-secondary: #666;
+            --text-muted: #888;
+            --border-color: #ddd;
+            --accent-color: #666;
+            --error-bg: #fee;
+            --error-text: #c33;
+            --success-bg: #efe;
+        }
+        
+        [data-theme="light"] {
+            --bg-primary: #f5f5f5;
+            --bg-secondary: #fff;
+            --bg-tertiary: #fafafa;
+            --text-primary: #333;
+            --text-secondary: #666;
+            --text-muted: #888;
+            --border-color: #ddd;
+            --accent-color: #666;
+            --error-bg: #fee;
+            --error-text: #c33;
+            --success-bg: #efe;
+            --prism-comment: #999;
+            --prism-keyword: #666;
+            --prism-type: #444;
+            --prism-number: #777;
+            --prism-attribute: #888;
+            --prism-punctuation: #aaa;
+            --prism-operator: #888;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background 0.2s, color 0.2s;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr;
+            gap: 30px;
+            height: calc(100vh - 40px);
+        }
+        
+        h1 {
+            grid-column: 1 / -1;
+            text-align: center;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+            font-weight: 300;
+            font-size: 1.8em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .theme-toggle {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.5em;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .theme-toggle:hover {
+            background: var(--text-primary);
+            color: var(--bg-secondary);
+        }
+        
+        .input-column {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .results-column {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+        
+        .editor-container {
+            position: relative;
+            flex: 1;
+            min-height: 200px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        
+        .editor-container:focus-within {
+            border-color: var(--accent-color);
+        }
+        
+        textarea {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            color: transparent;
+            caret-color: var(--text-primary);
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            resize: none;
+            line-height: 1.5;
+            z-index: 2;
+            white-space: pre;
+            overflow: auto;
+        }
+        
+        textarea:focus {
+            outline: none;
+        }
+        
+        .editor-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 15px;
+            background: var(--bg-secondary);
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            z-index: 1;
+            white-space: pre;
+            overflow: auto;
+            pointer-events: none;
+        }
+        
+        /* PrismJS token colors - gray/minimalist theme */
+        .token.comment { color: var(--prism-comment); font-style: italic; }
+        .token.keyword { color: var(--prism-keyword); font-weight: 600; }
+        .token.type { color: var(--prism-type); font-weight: 600; }
+        .token.number { color: var(--prism-number); }
+        .token.attribute { color: var(--prism-attribute); }
+        .token.punctuation { color: var(--prism-punctuation); }
+        .token.operator { color: var(--prism-operator); }
+        
+        .error {
+            background: var(--error-bg);
+            color: var(--error-text);
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.9em;
+            border: 1px solid var(--error-text);
+        }
+        
+        .results {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        
+        .results::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .results::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+        }
+        
+        .results::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 4px;
+        }
+        
+        .struct-result {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        
+        .struct-header {
+            background: var(--bg-tertiary);
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .struct-name {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .struct-info {
+            display: flex;
+            gap: 16px;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+        
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .info-label {
+            color: var(--text-muted);
+            font-size: 0.85em;
+        }
+        
+        .info-value {
+            background: var(--bg-tertiary);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            min-width: 24px;
+            text-align: right;
+        }
+        
+        .info-value:hover {
+            background: var(--border-color);
+        }
+        
+        .members-list {
+            padding: 0;
+        }
+        
+        .member-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-color);
+            gap: 12px;
+            font-size: 0.95em;
+        }
+        
+        .member-item:last-child {
+            border-bottom: none;
+        }
+        
+        .member-item:hover {
+            background: var(--bg-tertiary);
+        }
+        
+        .member-name {
+            font-weight: 500;
+            min-width: 120px;
+            color: var(--text-primary);
+        }
+        
+        .member-type {
+            color: var(--text-secondary);
+            min-width: 100px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        
+        .member-stats {
+            display: flex;
+            gap: 16px;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+        
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.8em;
+        }
+        
+        .stat-value {
+            background: var(--bg-tertiary);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            min-width: 24px;
+            text-align: right;
+        }
+        
+        .stat-value:hover {
+            background: var(--border-color);
+        }
+        
+        .nested-struct {
+            margin-left: 15px;
+            border-left: 2px solid var(--border-color);
+            padding-left: 10px;
+            margin-top: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .copy-tooltip {
+            position: fixed;
+            background: var(--text-primary);
+            color: var(--bg-secondary);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 10000;
+        }
+        
+        .copy-tooltip.show {
+            opacity: 1;
+        }
+        
+        .copy-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -4px;
+            border: 4px solid transparent;
+            border-top-color: var(--text-primary);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+        
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 15px;
+            opacity: 0.3;
+        }
+        
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .results {
+                max-height: 500px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            WGSL Struct Offset Calculator
+            <button class="theme-toggle" id="theme-toggle" title="Toggle theme">
+                <span id="theme-icon">🌙</span>
+            </button>
+        </h1>
+        
+        <div class="input-column">
+            <div class="editor-container">
+                <pre class="editor-highlight" id="editor-highlight"></pre>
+                <textarea id="wgsl-input" spellcheck="false" placeholder="struct MyStruct {&#10;    position: vec3<f32>,&#10;    radius: f32,&#10;}"></textarea>
+            </div>
+            <div id="error-display"></div>
+        </div>
+        
+        <div class="results-column">
+            <div id="results" class="results">
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <p>Enter a WGSL struct definition to see offsets and alignment</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+    <script>
+        // Define WGSL grammar for PrismJS
+        const wgslBaseTypes = /\b(?:bool|i32|u32|f32|f16|vec[234](?:f|i|u|h)?|mat[234]x[234](?:f|i|u|h)?|array|atomic|ptr|sampler|sampler_comparison|texture_1d|texture_2d|texture_2d_array|texture_3d|texture_cube|texture_cube_array|texture_multisampled_2d|texture_storage_1d|texture_storage_2d|texture_storage_2d_array|texture_storage_3d|texture_depth_2d|texture_depth_2d_array|texture_depth_cube|texture_depth_cube_array|texture_depth_multisampled_2d)\b/;
+        
+        Prism.languages.wgsl = {
+            'comment': {
+                pattern: /\/\/.*|\/\*[\s\S]*?\*\//,
+                greedy: true
+            },
+            'attribute': {
+                pattern: /@\w+(?:\([^)]*\))?/,
+                greedy: true,
+                alias: 'attribute'
+            },
+            'keyword': /\b(?:struct|fn|var|let|const|if|else|switch|case|default|loop|while|for|break|continue|return|discard|true|false)\b/,
+            'type': wgslBaseTypes,
+            'number': /\b(?:0x[\da-fA-F]+|0b[01]+|\d+\.?\d*(?:[eE][+-]?\d+)?)\b/,
+            'operator': /[-+*/%&|!^<>]=?|&&|\|\||=>/,
+            'punctuation': /[{}[\];(),.:<>]/
+        };
+        
+        function updateWgslGrammar(structNames) {
+            if (structNames.length === 0) {
+                Prism.languages.wgsl.type = wgslBaseTypes;
+                return;
+            }
+            const escapedNames = structNames.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            const customTypesPattern = new RegExp('\\b(?:' + escapedNames.join('|') + ')\\b');
+            Prism.languages.wgsl.type = {
+                pattern: new RegExp('(?:' + wgslBaseTypes.source + '|' + customTypesPattern.source + ')'),
+                alias: 'type'
+            };
+        }
+    </script>
+    <script type="module">
+        import { WgslReflect } from './wgsl_reflect.module.js';
+        
+        // Theme toggle functionality
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+        const html = document.documentElement;
+        
+        // Check for saved theme preference, default to dark
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        if (savedTheme === 'light') {
+            html.setAttribute('data-theme', 'light');
+            themeIcon.textContent = '☀️';
+        }
+        
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = html.getAttribute('data-theme');
+            if (currentTheme === 'light') {
+                html.removeAttribute('data-theme');
+                themeIcon.textContent = '🌙';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                html.setAttribute('data-theme', 'light');
+                themeIcon.textContent = '☀️';
+                localStorage.setItem('theme', 'light');
+            }
+        });
+        
+        const input = document.getElementById('wgsl-input');
+        const highlight = document.getElementById('editor-highlight');
+        const errorDisplay = document.getElementById('error-display');
+        const resultsDiv = document.getElementById('results');
+        
+        function updateHighlight() {
+            const code = input.value;
+            const highlighted = Prism.highlight(code, Prism.languages.wgsl, 'wgsl');
+            highlight.innerHTML = highlighted + '\n';
+        }
+        
+        function syncScroll() {
+            highlight.scrollTop = input.scrollTop;
+            highlight.scrollLeft = input.scrollLeft;
+        }
+        
+        function showCopyTooltip(element) {
+            let tooltip = document.querySelector('.copy-tooltip-global');
+            if (!tooltip) {
+                tooltip = document.createElement('div');
+                tooltip.className = 'copy-tooltip copy-tooltip-global';
+                tooltip.textContent = 'Copied!';
+                document.body.appendChild(tooltip);
+            }
+            
+            const rect = element.getBoundingClientRect();
+            const tooltipHeight = 30;
+            tooltip.style.left = (rect.left + rect.width / 2) + 'px';
+            tooltip.style.top = (rect.top - tooltipHeight) + 'px';
+            tooltip.style.transform = 'translateX(-50%)';
+            
+            tooltip.classList.add('show');
+            setTimeout(() => {
+                tooltip.classList.remove('show');
+            }, 800);
+        }
+        
+        function copyToClipboard(text, element) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (element) {
+                    showCopyTooltip(element);
+                }
+            });
+        }
+        
+        function formatType(type) {
+            if (!type) return 'unknown';
+            
+            if (type.isStruct) {
+                return type.name || 'struct';
+            }
+            
+            if (type.isArray) {
+                const count = type.count || '';
+                const format = type.format ? formatType(type.format) : 'unknown';
+                return `array<${format}${count ? ', ' + count : ''}>`;
+            }
+            
+            if (type.isTemplate) {
+                const format = type.format ? formatType(type.format) : 'unknown';
+                return `${type.name}<${format}>`;
+            }
+            
+            return type.name || 'unknown';
+        }
+        
+        function renderMember(member, parentOffset = 0) {
+            const memberOffset = parentOffset + member.offset;
+            
+            let html = `
+                <div class="member-item">
+                    <div class="member-name">${member.name}</div>
+                    <div class="member-type">${formatType(member.type)}</div>
+                    <div class="member-stats">
+                        <div class="stat">
+                            <span class="stat-label">offset:</span>
+                            <span class="stat-value" data-value="${memberOffset}">${memberOffset}</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-label">align:</span>
+                            <span class="stat-value" data-value="${member.align}">${member.align}</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-label">size:</span>
+                            <span class="stat-value" data-value="${member.size}">${member.size}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            if (member.type && member.type.isStruct && member.type.members) {
+                html += '<div class="nested-struct">';
+                member.type.members.forEach(nestedMember => {
+                    html += renderMember(nestedMember, memberOffset);
+                });
+                html += '</div>';
+            }
+            
+            return html;
+        }
+        
+        function renderStruct(structInfo, isRoot = true) {
+            if (!structInfo) return '';
+            
+            const members = structInfo.members || [];
+            
+            let html = isRoot ? `<div class="struct-result">` : '';
+            
+            if (isRoot) {
+                html += `
+                    <div class="struct-header">
+                        <div class="struct-name">${structInfo.name}</div>
+                        <div class="struct-info">
+                            <div class="info-item">
+                                <span class="info-label">align:</span>
+                                <span class="info-value" data-value="${structInfo.align}">${structInfo.align}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">size:</span>
+                                <span class="info-value" data-value="${structInfo.size}">${structInfo.size}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += '<div class="members-list">';
+            
+            let expectedOffset = 0;
+            members.forEach(member => {
+                if (member.offset > expectedOffset) {
+                    const paddingSize = member.offset - expectedOffset;
+                    html += `
+                        <div class="member-item" style="opacity: 0.5;">
+                            <div class="member-name" style="color: var(--text-muted); font-style: italic;">// padding</div>
+                            <div class="member-type"></div>
+                            <div class="member-stats">
+                                <div class="stat">
+                                    <span class="stat-label">offset:</span>
+                                    <span class="stat-value" data-value="${expectedOffset}">${expectedOffset}</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-label">size:</span>
+                                    <span class="stat-value" data-value="${paddingSize}">${paddingSize}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                html += renderMember(member);
+                expectedOffset = member.offset + member.size;
+            });
+            
+            if (isRoot) {
+                const lastMember = members[members.length - 1];
+                if (lastMember) {
+                    const lastMemberEnd = lastMember.offset + lastMember.size;
+                    if (structInfo.size > lastMemberEnd) {
+                        const paddingSize = structInfo.size - lastMemberEnd;
+                        html += `
+                            <div class="member-item" style="opacity: 0.5;">
+                                <div class="member-name" style="color: var(--text-muted); font-style: italic;">// struct padding</div>
+                                <div class="member-type"></div>
+                                <div class="member-stats">
+                                    <div class="stat">
+                                        <span class="stat-label">offset:</span>
+                                        <span class="stat-value" data-value="${lastMemberEnd}">${lastMemberEnd}</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="stat-label">size:</span>
+                                        <span class="stat-value" data-value="${paddingSize}">${paddingSize}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+            }
+            
+            html += '</div>';
+            
+            if (isRoot) {
+                html += '</div>';
+            }
+            
+            return html;
+        }
+        
+        function parseWGSL() {
+            const wgslCode = input.value.trim();
+            
+            if (!wgslCode) {
+                errorDisplay.innerHTML = '';
+                resultsDiv.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <p>Enter a WGSL struct definition to see offsets and alignment</p>
+                    </div>
+                `;
+                updateWgslGrammar([]);
+                updateHighlight();
+                return;
+            }
+            
+            try {
+                const reflect = new WgslReflect(wgslCode);
+                
+                errorDisplay.innerHTML = '';
+                resultsDiv.innerHTML = '';
+                
+                const structs = reflect.structs || [];
+                
+                // Update grammar with custom struct names for highlighting
+                const structNames = structs.map(s => s.name);
+                updateWgslGrammar(structNames);
+                
+                if (structs.length === 0) {
+                    resultsDiv.innerHTML = `
+                        <div class="empty-state">
+                            <p>No structs found in the code</p>
+                        </div>
+                    `;
+                    updateHighlight();
+                    return;
+                }
+                
+                structs.forEach(struct => {
+                    resultsDiv.innerHTML += renderStruct(struct);
+                });
+                
+                // Add click handlers for copy functionality
+                document.querySelectorAll('.stat-value, .info-value').forEach(el => {
+                    el.addEventListener('click', function() {
+                        const value = this.getAttribute('data-value');
+                        copyToClipboard(value, this);
+                    });
+                });
+                
+            } catch (error) {
+                errorDisplay.innerHTML = `<div class="error">${error.message}</div>`;
+                // Keep previous results visible while typing
+            }
+            
+            // Update highlighting after parsing (regardless of success/failure)
+            // This ensures custom struct names are highlighted
+            updateHighlight();
+        }
+        
+        input.addEventListener('input', () => {
+            parseWGSL();
+        });
+        
+        input.addEventListener('scroll', syncScroll);
+        
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                const spaces = '    ';
+                this.value = this.value.substring(0, start) + spaces + this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + spaces.length;
+                parseWGSL();
+            }
+        });
+        
+        parseWGSL();
+    </script>
+</body>
+</html>
